@@ -124,11 +124,15 @@ QtObject {
     // 1er appel : problem.get.
     function _onProblems(text) {
         var res = root._parse(text);
-        if (res === null)
+        if (res === undefined)
             return;
         var err = Model.rpcError(res);
         if (err) {
             root._failRpc(err);
+            return;
+        }
+        if (!Model.hasResultArray(res)) {
+            root._failResult();
             return;
         }
         root._partial = Model.parseProblems(res);
@@ -146,11 +150,18 @@ QtObject {
     // 2e appel : trigger.get(selectHosts) → jointure.
     function _onTriggers(text) {
         var res = root._parse(text);
-        if (res === null)
+        if (res === undefined)
             return;
         var err = Model.rpcError(res);
         if (err) {
             root._failRpc(err);
+            return;
+        }
+        // Sans ce contrôle, une réponse sans `result` donnerait une map vide : joinProblems
+        // écarterait tous les problèmes et le badge passerait au vert en `live` (#17). Un
+        // tableau VIDE, lui, est valide : tous les triggers concernés sont désactivés (#8).
+        if (!Model.hasResultArray(res)) {
+            root._failResult();
             return;
         }
         var hostMap = Model.parseTriggers(res);
@@ -159,12 +170,15 @@ QtObject {
 
     // ---- Aboutissement ----
 
+    // `undefined` = JSON illisible, échec déjà signalé. Un corps `null` est du JSON valide :
+    // il est rendu tel quel et rejeté par le contrôle de `result` (sinon personne n'appelle
+    // `_fail` et le service reste bloqué en `_busy`).
     function _parse(text) {
         try {
             return JSON.parse(text);
         } catch (e) {
             root._fail("Réponse Zabbix illisible");
-            return null;
+            return undefined;
         }
     }
 
@@ -193,6 +207,10 @@ QtObject {
         root.connectionStatus = "error";
         root.errorMessage = msg;
         root._busy = false;
+    }
+    // HTTP 200 sans `error` mais sans tableau `result` : poll échoué, pas « aucun problème ».
+    function _failResult() {
+        root._fail("Réponse Zabbix invalide (result absent)");
     }
     function _failRpc(err) {
         root.connectionStatus = err.unauthorized ? "unauthorized" : "error";

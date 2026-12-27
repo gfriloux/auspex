@@ -102,28 +102,26 @@ TestCase {
         return malformedBodies();
     }
 
-    // Avant le correctif : map de triggers vide → tous les problèmes écartés → badge vert
-    // en `live` alors que des problèmes existent.
+    // Sans le contrôle de `result` : map de triggers vide → tous les problèmes écartés →
+    // badge vert en `live` alors que des problèmes existent.
     function test_triggerGet_malformedResult(data) {
         svc._partial = partial;
         svc._onTriggers(data.body);
-        expectFail("", "#17 : pas encore corrigé");
         verifyKeptAsError();
+        compare(svc.errorMessage, "Réponse Zabbix invalide (result absent)");
+        compare(svc._busy, false);
     }
 
     function test_problemGet_malformedResult_data() {
         return malformedBodies();
     }
 
-    // Même défaut sur le 1er appel : pas de `result` → liste vide → « RAS ».
+    // Même défaut sur le 1er appel : pas de `result` → liste vide → « RAS » (et un `result`
+    // objet levait dans parseProblems, laissant le service bloqué en `_busy`).
     function test_problemGet_malformedResult(data) {
-        expectFail("", "#17 : pas encore corrigé");
-        try {
-            svc._onProblems(data.body);
-        } catch (e) {
-            // Avant le correctif, un `result` objet lève dans parseProblems (`.map`).
-        }
+        svc._onProblems(data.body);
         verifyKeptAsError();
+        compare(svc._busy, false);
     }
 
     // Un tableau VIDE est une réponse valide de trigger.get(monitored) : tous les triggers
@@ -144,6 +142,15 @@ TestCase {
         compare(svc.connectionStatus, "live");
         compare(svc.problems.length, 0);
         compare(svc.worstSeverity, -1);
+    }
+
+    // Un corps qui n'est pas du JSON reste un échec signalé, service relâché.
+    function test_unreadableBody_isFailedPoll() {
+        svc._partial = partial;
+        svc._onTriggers("<html>502</html>");
+        verifyKeptAsError();
+        compare(svc.errorMessage, "Réponse Zabbix illisible");
+        compare(svc._busy, false);
     }
 
     // Une erreur JSON-RPC reste prioritaire sur le contrôle de `result`.

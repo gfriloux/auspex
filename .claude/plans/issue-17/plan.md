@@ -35,7 +35,11 @@ phase 0 montre qu'un `result` objet y bloque le service (`_busy` jamais relâch�
 3. **Prédicat dans le model, décision dans le service.** `Model.hasResultArray(res)` est
    pur et testé en ligne ; `Zabbix.qml` appelle `_fail` comme pour un JSON illisible.
    `parseProblems` / `parseTriggers` gardent leur tolérance : pas de changement de golden.
-4. **Message :** « Réponse Zabbix invalide (result absent) », statut `error`.
+4. **Corps `null`.** `_parse` rendait `null` pour signaler un JSON illisible ; un corps
+   `null` (JSON valide) prenait donc ce chemin sans que `_fail` soit appelé, et le service
+   restait en `polling`, `_busy` à `true`, sans plus jamais poller. `_parse` rend maintenant
+   `undefined` en cas d'échec ; `null` arrive au contrôle de `result`.
+5. **Message :** « Réponse Zabbix invalide (result absent) », statut `error`.
 
 ### Fichiers touchés
 - [x] `tests/tst_service.qml` (nouveau : service piloté sans réseau)

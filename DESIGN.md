@@ -99,7 +99,7 @@ installé dans `~/.config/DankMaterialShell/plugins/Auspex/`. Il hérite du thè
   processus** : il ne transite ni par une ligne de commande ni par un fichier. Corollaire :
   le certificat TLS de l'instance doit être approuvé par le magasin système — QML n'offre
   aucun moyen de sauter la vérification, et auspex n'en simule pas.
-- `model` → `src/model/problems.js` (`parseProblems`, `parseTriggers` = map
+- `model` → `src/model/problems.js` (`hasResultArray`, `parseProblems`, `parseTriggers` = map
   triggerid→host, `joinProblems`, `worstSeverity`, `countsBySeverity`, `diffProblems`
   pour le delta) + `format.js` (`relativeTime`, `severityLabel`) — ces helpers de
   présentation restent **hors du modèle golden** (dérivables / dépendants de « maintenant »).
@@ -128,6 +128,9 @@ installé dans `~/.config/DankMaterialShell/plugins/Auspex/`. Il hérite du thè
 4. **Le problème est l'unité, pas l'événement brut.** Le modèle raisonne en **problèmes
    actifs** (`problem.get`) : un host, un trigger, une sévérité, une ancienneté, un état
    d'ack. L'événement brut Zabbix est un détail de la couche `query`, pas du domaine.
+   Un problème dont le trigger n'est **pas supervisé** (trigger ou host désactivé, trigger
+   supprimé : absent de la réponse `trigger.get(monitored)`) est **masqué** — Zabbix ne le
+   résoudra jamais, il ne ferait que s'accumuler.
 5. **Mapping de sévérité figé.** Les sévérités Zabbix 0–5 (*not classified, information,
    warning, average, high, disaster*) pilotent couleur et tri. Le mapping vers la palette
    est un invariant visuel (ci-dessous). La couleur du badge = **sévérité active la plus
@@ -139,7 +142,11 @@ installé dans `~/.config/DankMaterialShell/plugins/Auspex/`. Il hérite du thè
 7. **Best-effort sur la connexion.** L'état de connexion (`live | polling | error |
    unauthorized`) est *observé*. Une API indisponible, lente ou un token invalide
    **dégrade l'affichage** (dernier état connu + bandeau d'erreur), ne fait **jamais**
-   planter le widget.
+   planter le widget. Une réponse HTTP 200 sans `error` dont le `result` n'est **pas un
+   tableau** (absent, `null`, autre type) est un **poll échoué**, jamais « aucun
+   problème » : auspex n'échoue pas vers le vert. Un tableau **vide** reste une réponse
+   valide, y compris pour `trigger.get` quand `problem.get` a renvoyé des problèmes : tous
+   leurs triggers sont alors hors supervision (invariant 4) et l'API fait foi (invariant 1).
 8. **Déterminisme de la couche données.** `query` + `model` sont déterministes pour un
    jeu de réponses Zabbix figé — c'est ce qui rend les golden tests possibles. Le delta
    (nouveaux/résolus) est une fonction pure de (état précédent, état courant).
