@@ -231,6 +231,30 @@ TestCase {
         compare(Format.severityColor(9), "#a6e3a1"); // hors plage → vert
     }
 
+    // `result` doit être un tableau (vide accepté) ; tout le reste = réponse invalide (#17).
+    function test_hasResultArray() {
+        compare(Model.hasResultArray({
+            "result": []
+        }), true);
+        compare(Model.hasResultArray({
+            "result": [{
+                    "triggerid": "5"
+                }]
+        }), true);
+        compare(Model.hasResultArray({}), false);
+        compare(Model.hasResultArray({
+            "result": null
+        }), false);
+        compare(Model.hasResultArray({
+            "result": {}
+        }), false);
+        compare(Model.hasResultArray({
+            "result": ""
+        }), false);
+        compare(Model.hasResultArray(null), false);
+        compare(Model.hasResultArray(undefined), false);
+    }
+
     function test_rpcError() {
         compare(Model.rpcError({
             "result": []

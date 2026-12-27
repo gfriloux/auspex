@@ -27,6 +27,13 @@ function rpcError(res) {
     };
 }
 
+// Une réponse `*.get` valide porte un TABLEAU dans `result` (éventuellement vide). Absent,
+// null ou d'un autre type, ce n'est pas une réponse Zabbix : le service la traite comme un
+// poll échoué plutôt que comme « aucun problème » (#17, DESIGN inv. 7).
+function hasResultArray(res) {
+    return !!res && Array.isArray(res.result);
+}
+
 // Réponse problem.get → problèmes partiels (sans host, à joindre). Conserve l'ordre
 // renvoyé par Zabbix (tri déterministe côté query). objectid = triggerid.
 function parseProblems(res) {
